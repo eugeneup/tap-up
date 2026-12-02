@@ -13,6 +13,8 @@ namespace TapUp
         // Fingerprints of the chest code in the verified Windows depots.
         // The rest of Assembly-CSharp is outside this compatibility check.
         private static readonly string[] KnownFingerprints = {
+            // Steam build 27063069, Windows depot manifest 5682635139967969907.
+            "14D458CEF67F53F57B468F452F638A41E4BF3283B1E2CCF2AA48C398F74686E7",
             "30423EA4C5EDB531D21D30365635F63CAF0317524D3BC3462E96E0508B9C4942",
             "43EA0736BBD3D75FC72AA8F667D74C46DF62512F89CB61A69F2BE042EB9BD776",
             "ABCCA5E560E6E123178CA75D38F22CFFFDE4201A64A7A9B56BB88CC7C77A1B0D",
@@ -46,7 +48,14 @@ namespace TapUp
             AddGeneratedMethods(contract, shop, "<TimerUpdate>");
             AddMethods(contract, item, "Buy", "StartBuy", "CheckAffordable", "CanBuy", "Callback", "OnEnable", "OnDisable");
             AddGeneratedMethods(contract, item, "<StartBuy>");
-            AddMethods(contract, RequireType(module, "BongoCat.Pets"), "get_Current", "CanSpendPets", "TrySpendPets", "AddStatsListener", "RemoveStatsListener");
+            var pets = RequireType(module, "BongoCat.Pets");
+            AddMethods(contract, pets, "get_Current", "CanSpendPets", "TrySpendPets", "AddStatsListener", "RemoveStatsListener");
+            // Older builds charge on completion without reserving taps first.
+            if (pets.Methods.Any(m => m.Name == "TryReservePets" || m.Name == "ReleaseReservedPets"))
+            {
+                AddField(contract, pets, "Reserved", "System.Int32");
+                AddMethods(contract, pets, "TryReservePets", "ReleaseReservedPets");
+            }
             var exchanger = RequireType(module, "Steam.ChestExchanger");
             AddMethods(contract, exchanger, "OpenChest", "ExchangeWhenReady");
             AddGeneratedMethods(contract, exchanger, "<ExchangeWhenReady>");
