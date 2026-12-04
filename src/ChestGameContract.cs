@@ -13,6 +13,8 @@ namespace TapUp
         // Fingerprints of the chest code in the verified Windows depots.
         // The rest of Assembly-CSharp is outside this compatibility check.
         private static readonly string[] KnownFingerprints = {
+            // Steam build 27118265, Windows depot manifest 7041339746132244149.
+            "B3C36A949BBEC4B388989340436A79B2A694EDF6032F15DDACC42A70D5EFB73C",
             // Steam build 27063069, Windows depot manifest 5682635139967969907.
             "14D458CEF67F53F57B468F452F638A41E4BF3283B1E2CCF2AA48C398F74686E7",
             "30423EA4C5EDB531D21D30365635F63CAF0317524D3BC3462E96E0508B9C4942",
@@ -62,6 +64,14 @@ namespace TapUp
             var exchange = RequireType(module, "BongoCat.SteamJsonParser.SteamExchange");
             AddMethods(contract, exchange, "Exchange", "TryToFulfill");
             AddGeneratedMethods(contract, exchange, "<Exchange>");
+            // Newer builds delegate Steam result filtering to this helper.
+            var steamHelper = module.GetType("Helper.SteamHelper");
+            if (steamHelper != null && steamHelper.Methods.Any(m => m.Name == "GrantedItems"))
+            {
+                AddMethods(contract, steamHelper, "GrantedItems");
+                AddGeneratedMethods(contract, steamHelper, "<GrantedItems>");
+                AddMethods(contract, RequireType(module, "BongoCat.SteamItemIdReference"), "TryGetItem");
+            }
             return GamePatch.Hash(Encoding.UTF8.GetBytes(contract.ToString()));
         }
 
