@@ -15,7 +15,7 @@ internal static class GamePatchCli
             {
                 case "build":
                     byte[] original = File.ReadAllBytes(Path.Combine(GamePatch.Managed(game), "Assembly-CSharp.dll"));
-                    byte[] patched = GamePatch.CreatePatched(original, GamePatch.Resource(GamePatch.BridgeResource));
+                    byte[] patched = GamePatch.CreatePatched(original, GamePatch.Resource(GamePatch.BridgeResource), GamePatch.Managed(game));
                     File.WriteAllBytes(args[2], patched);
                     Console.WriteLine("Original: " + GamePatch.Hash(original));
                     Console.WriteLine("Patched:  " + GamePatch.Hash(patched));

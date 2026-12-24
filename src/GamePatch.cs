@@ -114,7 +114,7 @@ namespace TapUp
             byte[] originalBytes = File.ReadAllBytes(installation != null ? OriginalBackup(directory) : original);
             string originalHash = Hash(originalBytes);
             if (installation != null && originalHash != installation[0]) throw InstallationChanged();
-            byte[] patched = CreatePatched(originalBytes, bridge);
+            byte[] patched = CreatePatched(originalBytes, bridge, Managed(game));
             string patchedHash = Hash(patched);
             if (installation != null) Uninstall(game);
             string bridgePath = Path.Combine(Managed(game), BridgeFile);
@@ -231,7 +231,12 @@ namespace TapUp
 
         internal static byte[] CreatePatched(byte[] original, byte[] bridge)
         {
-            using (var source = ReadGameAssembly(original))
+            return CreatePatched(original, bridge, null);
+        }
+
+        internal static byte[] CreatePatched(byte[] original, byte[] bridge, string managedDirectory)
+        {
+            using (var source = ReadGameAssembly(original, managedDirectory))
             using (var helper = AssemblyDefinition.ReadAssembly(new MemoryStream(bridge)))
             {
                 ModuleDefinition module = source.MainModule;
@@ -254,9 +259,15 @@ namespace TapUp
             }
         }
 
-        private static AssemblyDefinition ReadGameAssembly(byte[] original)
+        private static AssemblyDefinition ReadGameAssembly(byte[] original, string managedDirectory)
         {
-            try { return AssemblyDefinition.ReadAssembly(new MemoryStream(original)); }
+            try
+            {
+                if (String.IsNullOrEmpty(managedDirectory)) return AssemblyDefinition.ReadAssembly(new MemoryStream(original));
+                var resolver = new DefaultAssemblyResolver();
+                resolver.AddSearchDirectory(managedDirectory);
+                return AssemblyDefinition.ReadAssembly(new MemoryStream(original), new ReaderParameters { AssemblyResolver = resolver });
+            }
             catch (BadImageFormatException ex) { throw new InvalidOperationException("Не удалось прочитать DLL BongoCat.", ex); }
         }
         private static MethodDefinition Method(TypeDefinition type, string name, int parameters)
