@@ -236,36 +236,38 @@ namespace TapUp
 
         internal static byte[] CreatePatched(byte[] original, byte[] bridge, string managedDirectory)
         {
-            using (var source = ReadGameAssembly(original, managedDirectory))
-            using (var helper = AssemblyDefinition.ReadAssembly(new MemoryStream(bridge)))
+            using (var resolver = String.IsNullOrEmpty(managedDirectory) ? null : new DefaultAssemblyResolver())
             {
-                ModuleDefinition module = source.MainModule;
-                if (module.AssemblyReferences.Any(r => r.Name == "TapUp.BongoBridge"))
-                    throw new InvalidOperationException("В DLL BongoCat уже есть ссылка на мост Tap-Up.");
-                ChestGameContract.Verify(module);
-                TypeDefinition shop = module.GetType("BongoCat.Shop");
-                TypeDefinition item = module.GetType("BongoCat.ShopItem");
-                TypeDefinition hooks = helper.MainModule.GetType("TapUp.Game.BongoBridge");
-                if (shop == null || item == null || hooks == null) throw new InvalidOperationException("Expected game types are missing");
-                MethodDefinition start = Method(shop, "Start", 0);
-                MethodDefinition ready = Method(shop, "OnChestReady", 0);
-                MethodDefinition affordable = Method(item, "CheckAffordable", 0);
-                MethodDefinition callback = Method(item, "Callback", 2);
-                InsertEntry(start, module.ImportReference(Method(hooks, "Register", 1)));
-                InsertReturns(ready, module.ImportReference(Method(hooks, "Ready", 1)), false);
-                InsertReturns(affordable, module.ImportReference(Method(hooks, "Affordable", 1)), false);
-                InsertReturns(callback, module.ImportReference(Method(hooks, "Completed", 2)), true);
-                using (var output = new MemoryStream()) { source.Write(output); return output.ToArray(); }
+                if (resolver != null) resolver.AddSearchDirectory(managedDirectory);
+                using (var source = ReadGameAssembly(original, resolver))
+                using (var helper = AssemblyDefinition.ReadAssembly(new MemoryStream(bridge)))
+                {
+                    ModuleDefinition module = source.MainModule;
+                    if (module.AssemblyReferences.Any(r => r.Name == "TapUp.BongoBridge"))
+                        throw new InvalidOperationException("В DLL BongoCat уже есть ссылка на мост Tap-Up.");
+                    ChestGameContract.Verify(module);
+                    TypeDefinition shop = module.GetType("BongoCat.Shop");
+                    TypeDefinition item = module.GetType("BongoCat.ShopItem");
+                    TypeDefinition hooks = helper.MainModule.GetType("TapUp.Game.BongoBridge");
+                    if (shop == null || item == null || hooks == null) throw new InvalidOperationException("Expected game types are missing");
+                    MethodDefinition start = Method(shop, "Start", 0);
+                    MethodDefinition ready = Method(shop, "OnChestReady", 0);
+                    MethodDefinition affordable = Method(item, "CheckAffordable", 0);
+                    MethodDefinition callback = Method(item, "Callback", 2);
+                    InsertEntry(start, module.ImportReference(Method(hooks, "Register", 1)));
+                    InsertReturns(ready, module.ImportReference(Method(hooks, "Ready", 1)), false);
+                    InsertReturns(affordable, module.ImportReference(Method(hooks, "Affordable", 1)), false);
+                    InsertReturns(callback, module.ImportReference(Method(hooks, "Completed", 2)), true);
+                    using (var output = new MemoryStream()) { source.Write(output); return output.ToArray(); }
+                }
             }
         }
 
-        private static AssemblyDefinition ReadGameAssembly(byte[] original, string managedDirectory)
+        private static AssemblyDefinition ReadGameAssembly(byte[] original, IAssemblyResolver resolver)
         {
             try
             {
-                if (String.IsNullOrEmpty(managedDirectory)) return AssemblyDefinition.ReadAssembly(new MemoryStream(original));
-                var resolver = new DefaultAssemblyResolver();
-                resolver.AddSearchDirectory(managedDirectory);
+                if (resolver == null) return AssemblyDefinition.ReadAssembly(new MemoryStream(original));
                 return AssemblyDefinition.ReadAssembly(new MemoryStream(original), new ReaderParameters { AssemblyResolver = resolver });
             }
             catch (BadImageFormatException ex) { throw new InvalidOperationException("Не удалось прочитать DLL BongoCat.", ex); }
